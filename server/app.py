@@ -1,11 +1,11 @@
 import asyncio
 import logging.config
+import sys
 from concurrent.futures import ThreadPoolExecutor
 
 import tornado.locks
 import tornado.web
 import tornado.websocket
-import uvloop
 from tornado.process import cpu_count
 
 from api.auth import IndexHandler, LoginHandler, UserInfoHandler
@@ -50,6 +50,36 @@ async def main():
     await asyncio.Event().wait()
 
 
+def installEventLoop() -> None:
+    if sys.platform.startswith('win'):
+        try:
+            import winloop
+        except Exception:
+            if hasattr(asyncio, 'WindowsSelectorEventLoopPolicy'):
+                asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+            return
+
+        if hasattr(winloop, 'install'):
+            winloop.install()
+            return
+
+        if hasattr(winloop, 'WinLoopPolicy'):
+            asyncio.set_event_loop_policy(winloop.WinLoopPolicy())
+            return
+
+        if hasattr(asyncio, 'WindowsSelectorEventLoopPolicy'):
+            asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+        return
+
+    try:
+        import uvloop
+    except Exception:
+        return
+
+    if hasattr(uvloop, 'install'):
+        uvloop.install()
+
+
 if __name__ == '__main__':
-    uvloop.install()
+    installEventLoop()
     asyncio.run(main())
